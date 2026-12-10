@@ -321,27 +321,35 @@ export function KanbanBoard() {
         });
     };
 
+    const isCreatingRef = useRef(false);
+
     const handleCreate = async (status: Ticket["status"]) => {
+        if (isCreatingRef.current) return;
         if (!newTitle.trim()) { setIsAdding(null); return; }
-        const assigneeIds = pendingMentionIds.length
-            ? Array.from(new Set([...filterAssigneeIds, ...pendingMentionIds]))
-            : filterAssigneeIds; // Auto-assign to filtered/mentioned users if present
-        const res = await fetch("/api/tickets", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                title: newTitle,
-                status,
-                assigneeIds,
-            }),
-        });
-        if (res.ok) {
-            const { ticket } = await res.json();
-            setTickets((prev) => [ticket, ...prev]);
+        isCreatingRef.current = true;
+        try {
+            const assigneeIds = pendingMentionIds.length
+                ? Array.from(new Set([...filterAssigneeIds, ...pendingMentionIds]))
+                : filterAssigneeIds; // Auto-assign to filtered/mentioned users if present
+            const res = await fetch("/api/tickets", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    title: newTitle,
+                    status,
+                    assigneeIds,
+                }),
+            });
+            if (res.ok) {
+                const { ticket } = await res.json();
+                setTickets((prev) => [ticket, ...prev]);
+            }
+            setNewTitle("");
+            setPendingMentionIds([]);
+            setIsAdding(null);
+        } finally {
+            isCreatingRef.current = false;
         }
-        setNewTitle("");
-        setPendingMentionIds([]);
-        setIsAdding(null);
     };
 
     const updateTicketStatus = async (id: string, newStatus: Ticket["status"]) => {
